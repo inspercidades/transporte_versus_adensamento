@@ -31,6 +31,9 @@ library(tidyverse)
 # Loading project paths
 source(file.path("scripts", "_config", "paths.R"))
 
+# Retrieving 2023 OD processed survey file
+survey_input <- processed_path("shapes", "od_2023_survey.parquet")
+
 # Retrieving baseline scenario equilibrium file
 baseline_input <- results_path("baseline_scenario", "baseline_scenario.parquet")
 
@@ -61,33 +64,48 @@ bcr_plot_output_file <- file.path(
 ##### III. Data
 ################################################################################
 
-# Reading the baseline aggregate welfare level (constant across OD zones)
-baseline_welfare <- read_parquet(baseline_input) %>%
+# Reading 2023 OD survey dataset
+survey <- read_parquet(survey_input)
+
+# Reading the baseline equilibrium
+baseline <- read_parquet(baseline_input)
+
+# Retrieving the baseline aggregate welfare level (constant across OD zones)
+baseline_welfare <- baseline %>%
   pull(aggregate_welfare) %>%
-  first()
+  unique()
 
 # Reading the transport aggregate welfare level
 transport_welfare <- read_parquet(transport_input) %>%
   pull(aggregate_welfare) %>%
-  first()
+  unique()
 
 # Reading the land-use aggregate welfare level
 land_use_welfare <- read_parquet(land_use_input) %>%
   pull(aggregate_welfare) %>%
-  first()
+  unique()
 
 
 ################################################################################
 ##### IV. Cost-benefit parameters
 ################################################################################
 
-# Setting the reference annual income per worker, in R$ (mean per-capita
-# household income of São Paulo from the Pesquisa OD 2023, weighted by the
-# household expansion factors)
-reference_annual_wage <- 32626.98
+# Computing the reference annual income per worker, in R$: the per-capita
+# family income of São Paulo residents in the Pesquisa OD 2023, i.e. total
+# family income over total family members, both expanded by fe_fam
+reference_annual_wage <- survey %>%
+  filter(muni_dom == 36) %>%
+  # Keeping one row per family with its family-level variables
+  distinct(id_fam, renda_fa, no_moraf, fe_fam) %>%
+  summarise(
+    annual_income = 12 * sum(renda_fa * fe_fam) / sum(no_moraf * fe_fam)
+  ) %>%
+  pull(annual_income)
 
-# Setting the worker count represented in the model
-total_workers <- 6352835
+# Retrieving the worker count represented in the model (constant across OD zones)
+total_workers <- baseline %>%
+  pull(total_population) %>%
+  unique()
 
 # Setting the common public budget of the two interventions, in R$
 budget <- 10.3e9
