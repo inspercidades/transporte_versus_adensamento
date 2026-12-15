@@ -71,12 +71,15 @@ ipca_series <- get_series(
   start_date = start_date,
   end_date   = end_date
 ) %>%
+  arrange(date) %>%
   mutate(
-    ipca_ref_month = format(date, "%Y-%m")
+    ipca_ref_month = format(date, "%Y-%m"),
+    # Accumulating the monthly % changes into a price index (base = 1 before start_date)
+    ipca           = cumprod(1 + `433` / 100)
   ) %>%
   select(
     ipca_ref_month,
-    ipca = `433`
+    ipca
   )
 
 # Obtaining base inflation index from the final month of the period of interest
